@@ -1,9 +1,17 @@
 "use strict";
-const { lines, send, getAudience } = require("./lines");
+const { lines, send } = require("./lines");
+const { settings } = require("./policy-store");
 const { triage } = require("./triage");
 const { version } = require("../package.json");
 
-const audience = getAudience(process.argv.slice(2));
+let config;
+try {
+  config = settings(process.argv.slice(2));
+} catch {
+  console.error("Check the audience, snapshot and policy database arguments.");
+  process.exit(1);
+}
+const { audience, snapshot } = config;
 const tool = {
   name: "triage_request",
   description: "Prepare a cited, fictional policy draft or a human review decision for the " +
@@ -50,7 +58,13 @@ function dispatch(message) {
     || typeof args.question !== "string" || !args.question.trim() || args.question.length > 500) {
     return error(id, -32602, "Expected triage_request with one question of 1–500 characters");
   }
-  const result = triage(args.question, audience);
+  let result;
+  try {
+    result = triage(args.question, audience, snapshot());
+  } catch {
+    // Policy storage failures must never reactivate a cached answer.
+    return error(id, -32603, "Policy snapshot unavailable. Escalate for review.");
+  }
   return ok({ content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result });
 }
 

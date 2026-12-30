@@ -8,8 +8,10 @@
   <title>Briefbase — Policy inbox</title>
   <link rel="icon" href="src/brand.svg">
   <link rel="stylesheet" href="src/styles.css">
+  <script defer src="src/policy.js"></script>
   <script defer src="src/records.js"></script>
   <script defer src="src/triage.js"></script>
+  <script defer src="src/policy-view.js"></script>
   <script defer src="src/ui.js"></script>
 </head>
 <body>
@@ -18,6 +20,7 @@
     <nav aria-label="Main">
       <a href="#inbox" data-symbol="inbox">Inbox</a>
       <a href="#library" data-symbol="layers">Source library</a>
+      <a href="#policy" data-symbol="shield">Policy review</a>
     </nav>
     <div class="scope">
       <span class="offline">Local demo</span>
@@ -53,7 +56,67 @@
         </select></label></div>
       <div class="panel" id="sources"></div>
     </section>
-    <footer><span>Fictional records · Policy snapshot of 15 June 2026</span><span>Drafts stay on this device</span></footer>
+    <section id="policy" hidden>
+      <div class="heading">
+        <div><h1>Policy review</h1><p>Resolve a disputed commuter allowance and check its impact on the inbox.</p></div>
+        <label class="select">Snapshot
+          <select id="snapshot">
+            <option value="2026-06-15">15 Jun 2026</option>
+            <option value="2026-07-01">1 Jul 2026</option>
+            <option value="2026-10-01">1 Oct 2026</option>
+          </select>
+        </label>
+      </div>
+      <div class="policy-layout">
+        <article class="panel policy-panel" aria-label="Policy decision">
+          <h2>Commuter allowance</h2>
+          <p class="eyebrow">Benefits · HR-105</p>
+          <div id="impact" role="status"></div>
+          <button class="citation" id="viewTicket">Open commuter request →</button>
+          <div id="restricted">
+            <h3>Reviewer access</h3>
+            <p>Employees can check the current decision. Switch to the fictional People Ops role to reconcile the sources.</p>
+            <button class="primary" id="switchPeople">Try People Ops</button>
+          </div>
+          <div id="policyControls" hidden>
+            <h3>Original records</h3>
+            <p class="note">Reference only. A replacement must address both records. A withdrawn or expired replacement blocks reuse of either amount.</p>
+            <div id="originals"></div>
+            <h3 id="stepTitle"></h3>
+            <p id="stepNote"></p>
+            <form id="propose">
+              <div class="field-grid">
+                <label>Policy owner<select id="owner"></select></label>
+                <label>Monthly amount<select id="amount"><option value="80">$80 · G02</option><option value="60">$60 · D02</option></select></label>
+                <label>Effective from<select id="effective"><option value="2026-07-01">1 Jul 2026</option><option value="2026-06-15">15 Jun 2026</option></select></label>
+              </div>
+              <label class="agree"><input id="supersede" type="checkbox" required>I reviewed both records and propose replacing D02 and G02 through 30 September 2026.</label>
+              <button class="primary">Submit for review</button>
+            </form>
+            <form id="decisionForm" hidden>
+              <label>Independent reviewer<select id="policyReviewer"></select></label>
+              <div id="approveBlock">
+                <label class="agree"><input type="checkbox" id="confirmTerms">I verified the amount, dates and replacement of both records.</label>
+                <button class="primary" id="approvePolicy" type="button">Approve replacement</button>
+              </div>
+              <div class="stop-block">
+                <label>Reason for stopping<select id="reason"></select></label>
+                <button class="stop" id="stopPolicy" type="button"></button>
+              </div>
+            </form>
+            <p id="policyError" role="alert"></p>
+          </div>
+        </article>
+        <aside class="panel policy-panel" aria-label="Policy history">
+          <h2>Decision history</h2>
+          <p class="note" id="historyNote"></p>
+          <ol id="policyLog"></ol>
+          <button class="secondary" id="exportPolicy" hidden>Download decision log</button>
+          <p class="note">This exercise uses fictional roles and three policy dates. Timestamps record actions in this tab. Reloading clears the exercise.</p>
+        </aside>
+      </div>
+    </section>
+    <footer><span id="snapshotNote"></span><span>Drafts stay on this device</span></footer>
   </main>
   <dialog id="modal" aria-labelledby="modal-title">
     <form id="new-request">

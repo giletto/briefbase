@@ -57,3 +57,17 @@ test("job report rejects empty, private and malformed output", () => {
     assert.doesNotMatch(result.stderr, /bad input/);
   }
 });
+
+test("the report accepts one supported snapshot and rejects mixed dates", () => {
+  const query = JSON.stringify({ id: "HR-7", question: "How much is the home office allowance?" });
+  const original = batch(query);
+  const july = batch(query, "--as-of", "2026-07-01");
+  assert.equal(july.status, 0);
+  const report = input => spawnSync(process.execPath, [join(__dirname, "../src/report.js")], { input, encoding: "utf8" });
+  assert.match(report(july.stdout).stdout, /2026-07-01/);
+  for (const bad of [original.stdout + july.stdout, july.stdout.replace("2026-07-01","2027-07-01")]) {
+    const result = report(bad);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+  }
+});

@@ -1,8 +1,9 @@
 "use strict";
-const { lines, send, getAudience } = require("./lines");
+const { lines, send } = require("./lines");
+const { settings } = require("./policy-store");
 const { triage } = require("./triage");
 
-async function run(input, output, audience) {
+async function run(input, output, audience, context) {
   const seen = new Map();
   let row = 0;
   for await (const line of lines(input)) {
@@ -21,7 +22,7 @@ async function run(input, output, audience) {
       throw new Error("Conflicting request ID on record " + row + ".");
     }
     if (!seen.has(item.id)) {
-      const result = triage(item.question, audience);
+      const result = triage(item.question, audience, context);
       seen.set(item.id, { question: item.question, result });
     }
   }
@@ -29,7 +30,14 @@ async function run(input, output, audience) {
 }
 
 async function main() {
-  await run(process.stdin, process.stdout, getAudience(process.argv.slice(2)));
+  let config, context;
+  try {
+    config = settings(process.argv.slice(2));
+    context = config.snapshot();
+  } catch {
+    throw Error("Check the audience, snapshot and read-only policy database.");
+  }
+  await run(process.stdin, process.stdout, config.audience, context);
 }
 main().catch(error => {
   console.error(error.message);

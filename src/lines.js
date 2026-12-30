@@ -20,10 +20,4 @@ async function send(output, value) {
   if (!output.write(JSON.stringify(value) + "\n")) await once(output, "drain");
 }
 
-function getAudience(args) {
-  if (!args.length) return "employee";
-  if (args.length === 1 && args[0] === "--people") return "people";
-  throw new Error("Only --people is supported. The default audience is employee.");
-}
-
-module.exports = { lines, send, getAudience };
+module.exports = { lines, send };

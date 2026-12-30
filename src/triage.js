@@ -2,6 +2,8 @@
   "use strict";
   const records = typeof module !== "undefined" ? require("./records") : window.BriefbaseSources;
 
+  const policy = typeof module !== "undefined" ? require("./policy") : window.BriefbasePolicy;
+
   // A match must resolve to one supported intent before any evidence can be quoted.
   const intents = [
     { topic: "enroll", team: "Benefits", match: /\b(enrol\w*|sign up|registration|register)\b/, scope: /\b(benefits?|health|medical|insurance|new hires?)\b/ },
@@ -12,8 +14,21 @@
     { topic: "relocation", team: "People Ops", match: /\b(relocat\w*|moving expenses)\b/ }
   ];
 
-  // Do not give a new-hire window for a dependent, waiver, or special enrollment case.
-  const exclusion = /\b(dependent\w*|spouse|child|marriage|special|qualifying|waiver|open enrollment|life event|premium\w*)\b/;
+  // Topic routing is deliberately broader than the scope of an answer.
+  // A matching topic alone cannot justify a particular employee's eligibility.
+  const exclusion = /\b(dependent\w*|spouse|child\w*|marriage|special|qualifying|waiver|open enrol\w*|life event|premium\w*|contractor\w*|freelanc\w*|interns?|temps?|part time|non employee|exceptions to|outside|international|eligible|eligibility|retroactive|tax\w*|taxes|deduct\w*|payout\w*|pay out|cash\w*|sick\w*|bereavement|parental|maternity|paternity|denied|appeal|refund\w*|resign\w*|terminat\w*|pet\w*|dogs?|cats?)\b/;
+  const supported = {
+    enroll: q => !/\b(amount|cost\w*|fees?|price\w*|how much|coverage|dental|vision|cancel\w*|change\w*|opt out|retir\w*|end\w*|renew\w*|miss\w*|late|after|documents?|proof|forms?)\b/.test(q)
+      && /\b(new hires?|new starters?|start\w*|when|how long|how many days|deadline|window|within|how do i|how to|where|days?)\b/.test(q),
+    leave: q => /\b(pto|vacation|holiday|annual leave|leave balance)\b/.test(q)
+      && !/\b(accru\w*|earn\w*|donate\w*|borrow\w*|unpaid|negative|sell\w*|buy\w*|more than|hours?|request\w*|approve\w*)\b/.test(q),
+    payroll: q => (/^payroll corrections?$/.test(q.trim()) || /\b(who|sign\w*|approv\w*|authoriz\w*|permission\w*|clear\w*)\b/.test(q))
+      && !/\b(amount|cost\w*|forms?|deduct\w*|bank|fee\w*|data|address|deadline|send|lodge|raise|file|submit)\b/.test(q),
+    transit: q => /\b(amount|how much|allowance|monthly|limit|stipend|pass be)\b/.test(q)
+      && !/\b(mileage|park\w*|expense\w*|claim\w*|receipts?|car|fuel|bike|bicycle|taxi|rideshare|flight\w*|apply)\b/.test(q),
+    home: q => /\b(amount|how much|stipend|allowance|limit|budget)\b/.test(q)
+      && !/\b(internet|utilities|rent|mortgage|electricity|chair|receipts?|apply|form\w*)\b/.test(q)
+  };
 
   function tokens(text) {
     return [...new Set(text.toLowerCase().match(/[a-z0-9]{3,}/g) || [])];
@@ -37,18 +52,20 @@
     unavailable: "No evidence is available for this audience. Ask the assigned team for help.",
     expired: "The last approved policy has expired. Confirm a replacement before replying.",
     unverified: "No approved policy is in effect. Ask the policy owner for confirmation.",
-    conflict: "Current sources disagree. Ask the policy owner to reconcile the figures.",
+    conflict: "The commuter sources disagree. Ask the policy owner to reconcile the figures.",
+    revoked: "The approved replacement was withdrawn. Do not reuse either earlier policy.",
+    outside: "The available policy cannot answer this specific question. Ask the assigned team.",
     supported: "An active policy supports this draft. Check the wording before sharing."
   };
 
-  function triage(question, audience = "employee") {
+  function triage(question, audience = "employee", context = {}) {
     if (typeof question !== "string" || question.length > 500 || !question.trim()) {
       throw new TypeError("Provide a question of 1–500 characters.");
     }
-    const sources = records.visibleSources(audience);
+    const sources = records.visibleSources(audience, context);
     const normalized = question.toLowerCase().replace(/[^a-z0-9]+/g, " ");
     const hits = intents.filter(i => i.match.test(normalized) && (!i.scope || i.scope.test(normalized)));
-    const base = { asOf: records.asOf, audience, team: hits.length === 1 ? hits[0].team : "People Ops" };
+    const base = { asOf: context.asOf ?? records.asOf, audience, team: hits.length === 1 ? hits[0].team : "People Ops" };
     const decision = (reason, evidence = [], citations = []) => ({
       ...base, status: citations.length ? "draft" : "escalate", reason, explanation: reasons[reason],
       draft: citations.length ? evidence[0].text : null, citations, evidence
@@ -56,6 +73,11 @@
     if (!hits.length || exclusion.test(normalized)) return decision("unknown");
     if (hits.length > 1) return decision("ambiguous");
     const evidence = rank(sources.filter(s => s.topic === hits[0].topic), question);
+    const topic = hits[0].topic;
+    if (topic === "transit") {
+      const { status } = policy.read(context.events, context.asOf);
+      if (status !== "active") return decision(status, evidence);
+    }
     if (!evidence.length) return decision("unavailable");
     const active = evidence.filter(s => s.state === "approved" || s.state === "context");
     const approved = active.filter(s => s.state === "approved");
@@ -64,6 +86,7 @@
       return decision(expired ? "expired" : "unverified", evidence);
     }
     if (new Set(active.map(s => s.claim)).size > 1) return decision("conflict", evidence);
+    if (!supported[topic]?.(normalized)) return decision("outside");
     return decision("supported", evidence, [approved[0].id]);
   }
 

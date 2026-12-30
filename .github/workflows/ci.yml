@@ -16,6 +16,10 @@ jobs:
           package-manager-cache: false
       - run: node --check src/ui.js
       - run: npm test
+      - name: Check the browser workflow at desktop and mobile sizes
+        run: |
+          npm ci --prefix browser --ignore-scripts --no-audit --no-fund
+          npm --prefix browser run check
       - run: npm run evaluate
       - name: Triage the fictional queue and report team workload
         shell: bash

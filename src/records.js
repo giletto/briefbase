@@ -1,7 +1,8 @@
 // Fictional exports. Approval, access and claims are curated outside message bodies.
 (function () {
   "use strict";
-  const asOf = "2026-06-15";
+  const policy = typeof module !== "undefined" ? require("./policy") : window.BriefbasePolicy;
+  const asOf = policy.dates[0];
   const records = [
     {
       provider: "Drive", id: "D01", topic: "enroll", claim: "21-days",
@@ -83,14 +84,14 @@
     Granola: d => [d.title, d.decision]
   };
 
-  function visibleSources(audience) {
+  function visibleSources(audience, context) {
     if (!["employee", "people"].includes(audience)) throw new TypeError("Unknown audience");
-    return records.filter(r => r.access === "employee" || (r.access === "people" && audience === "people"))
+    const visible = records.filter(r => r.access === "employee" || (r.access === "people" && audience === "people"))
       .map(({ data, ...r }) => {
         const [title, text] = adapters[r.provider](data);
-        const state = r.issued > asOf ? "future" : r.expires <= asOf ? "expired" : r.approval;
-        return { ...r, title, text, state };
+        return { ...r, title, text };
       });
+    return policy.apply(visible, context);
   }
 
   const api = { asOf, visibleSources };

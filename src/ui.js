@@ -2,6 +2,7 @@
 const { triage, visibleSources } = window.Briefbase;
 const byId = id => document.getElementById(id);
 
+const desk = window.BriefbaseDesk;
 const inbox = [
   ["HR-106", "Mia Chen", "09:42", "Benefits enrollment", "I just started this week. How long do I have to enroll in benefits?"],
   ["HR-105", "Eli Reed", "09:24", "Commuter allowance", "What's the monthly transit pass allowance?"],
@@ -13,7 +14,7 @@ const inbox = [
 let selected = inbox[0].id;
 let filter = "all";
 const labels = { supported: "Draft ready", unavailable: "Needs review", expired: "Expired policy",
-  unverified: "Unverified", conflict: "Conflict", ambiguous: "Multiple topics", unknown: "Needs review" };
+  revoked: "Revoked", outside: "Needs review", unverified: "Unverified", conflict: "Conflict", ambiguous: "Multiple topics", unknown: "Needs review" };
 const states = { approved: "Approved", context: "Context", expired: "Expired", future: "Upcoming" };
 const icons = {
   inbox: "M3 14 6 5h12l3 9v5H3z M3 14h6l1 2h4l1-2h6",
@@ -142,6 +143,12 @@ function showDetail(item, result) {
       }
     };
   }
+  if (item.id === "HR-105") {
+    const review = el("a", "policy-link", result.draft ? "View policy decision" : "Open policy review");
+    review.href = "#policy";
+    review.append(icon("arrow"));
+    decision.append(review);
+  }
   const evidence = el("div", "evidence");
   const cap = el("h3", "", "Evidence");
   cap.append(el("span", "count", result.evidence.length));
@@ -165,11 +172,11 @@ function showDetail(item, result) {
   target.replaceChildren(back, meta, title, author, quote, decision, evidence, trace);
 }
 function showRequests() {
-  const results = inbox.map(item => ({ item, result: triage(item.question, byId("audience").value) }));
+  const results = inbox.map(item => ({ item, result: triage(item.question, byId("audience").value, desk.context()) }));
   const drafts = results.filter(r => r.result.status === "draft").length;
   byId("summary").textContent = results.length + " requests · " + drafts + " drafts ready · " + (results.length - drafts) + " for review";
   const filtered = results.filter(r => filter === "all" || r.result.status === filter);
-  if (!filtered.some(r => r.item.id === selected)) selected = filtered[0].item.id;
+  if (!filtered.some(r => r.item.id === selected)) selected = filtered[0]?.item.id;
   document.querySelectorAll("[data-filter]").forEach(btn => btn.setAttribute("aria-pressed", String(btn.dataset.filter === filter)));
   byId("requests").replaceChildren(...filtered.map(({ item, result }) => requestButton(item, result)));
   const position = filtered.findIndex(r => r.item.id === selected);
@@ -184,6 +191,10 @@ function showRequests() {
     };
   }
   const current = filtered[position];
+  if (!current) {
+    byId("detail").replaceChildren(el("p", "empty", "No requests match this filter. Choose All to return to the queue."));
+    return;
+  }
   showDetail(current.item, current.result);
   const listing = byId("requests");
   const active = listing.querySelector("[aria-pressed=true]");
@@ -195,20 +206,26 @@ function showRequests() {
 }
 function renderPage() {
   const library = location.hash === "#library";
-  byId("inbox").hidden = library;
+  const policy = location.hash === "#policy";
+  byId("inbox").hidden = library || policy;
+  byId("policy").hidden = !policy;
+  byId("snapshotNote").textContent = "Fictional records · Snapshot " + byId("snapshot").selectedOptions[0].text;
   byId("library").hidden = !library;
   document.querySelectorAll("nav a").forEach(link => {
-    if (link.hash === (library ? "#library" : "#inbox")) link.setAttribute("aria-current", "page");
+    if (link.hash === (library ? "#library" : policy ? "#policy" : "#inbox")) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
   byId("sources").replaceChildren();
   byId("requests").replaceChildren();
   byId("detail").replaceChildren();
-  if (library) {
+  desk.clear();
+  if (policy) desk.render();
+  else if (library) {
     const provider = byId("provider").value;
-    const sources = visibleSources(byId("audience").value).filter(r => provider === "All sources" || provider === r.provider);
+    const sources = visibleSources(byId("audience").value, desk.context()).filter(r => provider === "All sources" || provider === r.provider);
     byId("library-summary").textContent = sources.length + " records visible to this audience";
     byId("sources").replaceChildren(...sources.map(s => sourceRow(s)));
+    if (!sources.length) byId("sources").append(el("p", "empty", "No visible records for this source."));
   } else showRequests();
 }
 
@@ -221,6 +238,12 @@ byId("audience").onchange = () => {
   byId("status").textContent = "Audience changed. Decisions recalculated.";
 };
 byId("provider").onchange = renderPage;
+byId("snapshot").onchange = renderPage;
+byId("viewTicket").onclick = () => {
+  selected = "HR-105";
+  filter = "all";
+  location.hash = "inbox";
+};
 window.addEventListener("hashchange", () => {
   renderPage();
   window.scrollTo(0, 0);
@@ -255,4 +278,5 @@ byId("new-request").onsubmit = event => {
   byId("detail").focus({ preventScroll: true });
   byId("detail").scrollIntoView({ block: "start" });
 };
+desk.init(inbox.find(item => item.id === "HR-105").question, renderPage);
 renderPage();

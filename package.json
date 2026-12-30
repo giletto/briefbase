@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Policy triage and cited drafts for HR support, with a read-only MCP tool",
   "private": true,
-  "engines": { "node": ">=22" },
+  "engines": { "node": ">=22.13.0" },
   "scripts": {
     "test": "node --test",
     "evaluate": "node examples/evaluate.js",
