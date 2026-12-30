@@ -1,0 +1,13 @@
+{
+  "name": "briefbase",
+  "version": "1.0.0",
+  "description": "Policy triage and cited drafts for HR support, with a read-only MCP tool",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "evaluate": "node examples/evaluate.js",
+    "demo": "node src/inbox.js < examples/requests.jsonl",
+    "mcp": "node src/server.js"
+  }
+}

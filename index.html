@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Briefbase — Policy inbox</title>
+  <link rel="icon" href="src/brand.svg">
+  <link rel="stylesheet" href="src/styles.css">
+  <script defer src="src/records.js"></script>
+  <script defer src="src/triage.js"></script>
+  <script defer src="src/ui.js"></script>
+</head>
+<body>
+  <header><div class="bar wrap">
+    <a class="brand" href="#inbox"><img src="src/brand.svg" alt="" width="32" height="32">Briefbase</a>
+    <nav aria-label="Main">
+      <a href="#inbox" data-symbol="inbox">Inbox</a>
+      <a href="#library" data-symbol="layers">Source library</a>
+    </nav>
+    <div class="scope">
+      <span class="offline">Local demo</span>
+      <label><span data-symbol="shield">Audience</span>
+        <select id="audience"><option value="employee">Employee</option><option value="people">People Ops</option></select>
+      </label>
+    </div>
+  </div></header>
+  <main class="wrap">
+    <section id="inbox">
+      <div class="heading">
+        <div><h1>Support inbox</h1><p id="summary"></p></div>
+        <button id="create" class="primary" data-symbol="plus">New request</button>
+      </div>
+      <div class="workspace">
+        <div class="queue panel">
+          <div class="filters" role="group" aria-label="Filter requests">
+            <button data-filter="all">All</button><button data-filter="draft">Drafts</button><button data-filter="escalate">Review</button>
+            <div class="steps">
+              <button id="previous" data-symbol="back" aria-label="Previous request"></button>
+              <button id="next" data-symbol="arrow" aria-label="Next request"></button>
+            </div>
+          </div>
+          <div id="requests"></div>
+        </div>
+        <article class="panel" id="detail" tabindex="-1" aria-label="Request detail"></article>
+      </div>
+    </section>
+    <section id="library" hidden>
+      <div class="heading"><div><h1>Source library</h1><p id="library-summary"></p></div>
+        <label class="select">Source <select id="provider">
+          <option>All sources</option><option>Drive</option><option>Gmail</option><option>Slack</option><option>Granola</option>
+        </select></label></div>
+      <div class="panel" id="sources"></div>
+    </section>
+    <footer><span>Fictional records · Policy snapshot of 15 June 2026</span><span>Drafts stay on this device</span></footer>
+  </main>
+  <dialog id="modal" aria-labelledby="modal-title">
+    <form id="new-request">
+      <h2 id="modal-title">New request</h2>
+      <p>Try a fictional workplace question. Requests clear when you reload the page.</p>
+      <label for="question">Question</label>
+      <textarea required rows="4" id="question" maxlength="500"></textarea>
+      <div class="suggestions">
+        <button type="button">Can I roll over unused PTO?</button>
+        <button type="button">Are gym memberships covered?</button>
+      </div>
+      <div class="actions"><button id="cancel" type="button">Cancel</button><button class="primary">Run triage</button></div>
+    </form>
+  </dialog>
+  <span role="status" class="visually-hidden" id="status"></span>
+  <noscript>Enable JavaScript to run the local policy inbox.</noscript>
+</body>
+</html>

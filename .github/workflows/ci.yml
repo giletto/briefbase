@@ -1,0 +1,22 @@
+name: Policy triage
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify-and-route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: node --check src/ui.js
+      - run: npm test
+      - run: npm run evaluate
+      - name: Triage the fictional queue and report team workload
+        shell: bash
+        run: node src/inbox.js < examples/requests.jsonl | node src/report.js >> "$GITHUB_STEP_SUMMARY"
