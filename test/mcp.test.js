@@ -88,6 +88,34 @@ test("only the launching process can select a different audience", options, asyn
   await client.finish();
 });
 
+test("an open MCP client drops restricted summaries and stale evidence on the next call", options, async t => {
+  const {mkdtempSync, rmSync, renameSync} = require("node:fs");
+  const {tmpdir} = require("node:os");
+  const {apply} = require("../src/sync-store");
+  const dir = mkdtempSync(join(tmpdir(),"briefbase-sources-"));
+  t.after(()=>rmSync(dir,{recursive:true}));
+  const db = join(dir,"sources.sqlite");
+  apply(db,{seq:1,target:"D06",change:"restrict"});
+  const client = session(t, "--sync-db", db);
+  await client.initialize();
+  const query = () => client.request("tools/call",call("When do I enroll in benefits?"));
+  assert.deepEqual((await query()).result.structuredContent.citations,["D01"]);
+  apply(db,{seq:2,target:"D01",change:"restrict"});
+  const response = await query();
+  assert.equal(response.result.structuredContent.draft,null);
+  assert.doesNotMatch(JSON.stringify(response),/D01|S01|G01|21 calendar|30 days/);
+  const injected = call("When do I enroll in benefits?");
+  injected.arguments.sourceEvents=[];
+  assert.equal((await client.request("tools/call",injected)).error.code,-32602);
+  apply(db,{seq:3,target:"D01",change:"restore"});
+  assert.deepEqual((await query()).result.structuredContent.citations,["D01"]);
+  apply(db,{seq:4,target:"Drive",change:"pause"});
+  assert.equal((await query()).result.structuredContent.reason,"offline");
+  renameSync(db,join(dir,"paused.sqlite"));
+  assert.equal((await query()).error.code,-32603);
+  await client.finish();
+});
+
 test("one open MCP connection observes approval, revocation, and loss of its read-only ledger", options, async t => {
   const { mkdtempSync, rmSync, renameSync } = require("node:fs");
   const { tmpdir } = require("node:os");

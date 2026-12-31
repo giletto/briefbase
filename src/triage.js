@@ -4,6 +4,8 @@
 
   const policy = typeof module !== "undefined" ? require("./policy") : window.BriefbasePolicy;
 
+  const sync = typeof module !== "undefined" ? require("./sync") : window.BriefbaseSync;
+
   // A match must resolve to one supported intent before any evidence can be quoted.
   const intents = [
     { topic: "enroll", team: "Benefits", match: /\b(enrol\w*|sign up|registration|register)\b/, scope: /\b(benefits?|health|medical|insurance|new hires?)\b/ },
@@ -50,6 +52,7 @@
     unknown: "No supported policy matched. Request clarification before offering guidance.",
     ambiguous: "This request covers multiple policies. Split it into separate questions.",
     unavailable: "No evidence is available for this audience. Ask the assigned team for help.",
+    offline: "The primary source is out of sync. Hold this draft until a fresh copy is available.",
     expired: "The last approved policy has expired. Confirm a replacement before replying.",
     unverified: "No approved policy is in effect. Ask the policy owner for confirmation.",
     conflict: "The commuter sources disagree. Ask the policy owner to reconcile the figures.",
@@ -72,8 +75,10 @@
     });
     if (!hits.length || exclusion.test(normalized)) return decision("unknown");
     if (hits.length > 1) return decision("ambiguous");
-    const evidence = rank(sources.filter(s => s.topic === hits[0].topic), question);
     const topic = hits[0].topic;
+    const blocked = sync.scope(context.sourceEvents, audience).blocked(topic);
+    if (blocked) return decision(blocked);
+    const evidence = rank(sources.filter(s => s.topic === topic), question);
     if (topic === "transit") {
       const { status } = policy.read(context.events, context.asOf);
       if (status !== "active") return decision(status, evidence);
@@ -90,7 +95,20 @@
     return decision("supported", evidence, [approved[0].id]);
   }
 
-  const api = { triage, ...records };
+  // Re-evaluate both sides under one audience and one policy snapshot.
+  // A comparison never needs the IDs, questions or excerpts in its output.
+  function impact(inbox, audience, context) {
+    const events = context.sourceEvents;
+    if (!Array.isArray(events) || !events.length || !inbox.length)
+      throw Error("A source change and a nonempty queue are required.");
+    const check = sourceEvents => inbox.map(item => ({
+      id:item.id, result:triage(item.question, audience, {...context,sourceEvents})
+    }));
+    const report = sync.compare(check(events.slice(0,-1)), check(events));
+    return {seq:events.length, asOf:context.asOf ?? records.asOf, audience, ...report};
+  }
+
+  const api = { triage, impact, ...records };
   if (typeof module !== "undefined") module.exports = api;
   else window.Briefbase = api;
 })();

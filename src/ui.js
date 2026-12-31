@@ -13,11 +13,12 @@ const inbox = [
 ].map(([id, author, time, title, question]) => ({ id, author, time, title, question }));
 let selected = inbox[0].id;
 let filter = "all";
-const labels = { supported: "Draft ready", unavailable: "Needs review", expired: "Expired policy",
+const labels = { supported: "Draft ready", unavailable: "Needs review", expired: "Expired policy", offline:"Sync paused",
   revoked: "Revoked", outside: "Needs review", unverified: "Unverified", conflict: "Conflict", ambiguous: "Multiple topics", unknown: "Needs review" };
 const states = { approved: "Approved", context: "Context", expired: "Expired", future: "Upcoming" };
 const icons = {
   inbox: "M3 14 6 5h12l3 9v5H3z M3 14h6l1 2h4l1-2h6",
+  refresh: "M20 4v6h-6 M4 20v-6h6 M20 10a8 8 0 0 0-15-2 M4 14a8 8 0 0 0 15 2",
   layers: "m3 7 9-4 9 4-9 4z M3 12l9 4 9-4 M3 17l9 4 9-4",
   shield: "M12 3 4 6v5q0 6 8 10 8-4 8-10V6z M9 12l2 2 4-4",
   plus: "M5 12h14 M12 5v14",
@@ -207,19 +208,27 @@ function showRequests() {
 function renderPage() {
   const library = location.hash === "#library";
   const policy = location.hash === "#policy";
-  byId("inbox").hidden = library || policy;
+  const sync = location.hash === "#sync";
+  byId("sync").hidden = !sync;
+  byId("inbox").hidden = library || policy || sync;
+  window.SourceDesk.refreshNotice(sync);
   byId("policy").hidden = !policy;
   byId("snapshotNote").textContent = "Fictional records · Snapshot " + byId("snapshot").selectedOptions[0].text;
   byId("library").hidden = !library;
   document.querySelectorAll("nav a").forEach(link => {
-    if (link.hash === (library ? "#library" : policy ? "#policy" : "#inbox")) link.setAttribute("aria-current", "page");
+    if (link.hash === (library ? "#library" : policy ? "#policy" : sync ? "#sync" : "#inbox")) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
   byId("sources").replaceChildren();
   byId("requests").replaceChildren();
   byId("detail").replaceChildren();
   desk.clear();
-  if (policy) desk.render();
+  if (sync) window.SourceDesk.render(inbox, desk.context(), renderPage, id => {
+    selected = id;
+    filter = "all";
+    location.hash = "inbox";
+  });
+  else if (policy) desk.render();
   else if (library) {
     const provider = byId("provider").value;
     const sources = visibleSources(byId("audience").value, desk.context()).filter(r => provider === "All sources" || provider === r.provider);
@@ -278,5 +287,12 @@ byId("new-request").onsubmit = event => {
   byId("detail").focus({ preventScroll: true });
   byId("detail").scrollIntoView({ block: "start" });
 };
+const params = new URLSearchParams(location.search);
+if (params.get("case") === "launch") {
+  selected = "HR-105";
+  byId("snapshot").value = "2026-07-01";
+}
+if (location.protocol === "file:" && params.has("offline"))
+  byId("roomFooter").href = byId("launchRoom").href = "../cutover/launch/index.html?offline#revoked";
 desk.init(inbox.find(item => item.id === "HR-105").question, renderPage);
 renderPage();

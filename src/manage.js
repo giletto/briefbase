@@ -5,8 +5,8 @@ const { read } = require("./policy");
 async function main() {
   process.umask(0o077);
   const [path, mode] = process.argv.slice(2);
-  if (process.argv.length > 4 || (mode !== undefined && mode !== "--show")) {
-    throw Error("Use node src/manage.js policy.sqlite [--show].");
+  if (process.argv.length > 4 || (mode !== undefined && !["--show","--source"].includes(mode))) {
+    throw Error("Use node src/manage.js ledger.sqlite [--show|--source].");
   }
   if (mode === "--show") return read(load(path));
   const data = [];
@@ -17,6 +17,7 @@ async function main() {
     data.push(chunk);
   }
   const command = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(data)));
+  if (mode === "--source") return require("./sync-store").apply(path, command);
   return record(path, command);
 }
 main()

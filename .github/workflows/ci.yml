@@ -6,21 +6,36 @@ jobs:
   verify-and-route:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      matrix:
+        node: [22, 24]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '22'
+          node-version: ${{ matrix.node }}
           package-manager-cache: false
       - run: node --check src/ui.js
       - run: npm test
       - name: Check the browser workflow at desktop and mobile sizes
+        if: matrix.node == 22
         run: |
           npm ci --prefix browser --ignore-scripts --no-audit --no-fund
           npm --prefix browser run check
       - run: npm run evaluate
       - name: Triage the fictional queue and report team workload
+        if: matrix.node == 22
         shell: bash
         run: node src/inbox.js < examples/requests.jsonl | node src/report.js >> "$GITHUB_STEP_SUMMARY"
+      - name: Withdraw the fictional handbook and recheck every request
+        if: matrix.node == 22
+        shell: bash
+        run: |
+          ledger="$RUNNER_TEMP/sources.sqlite"
+          printf '%s\n' '{"seq":1,"target":"D01","change":"restrict"}' | node src/manage.js "$ledger" --source
+          node src/inbox.js --sync-db "$ledger" --impact < examples/requests.jsonl |
+            node -e 'const {counts:c} = JSON.parse(require("node:fs").readFileSync(0,"utf8"))
+              require("node:assert/strict").deepEqual(c,{checked:6,held:1,restored:0,changed:0,unchanged:5})
+              console.log("\n## Handbook restricted\n\n" + c.checked + " checked · " + c.held + " held · " + c.unchanged + " unchanged")' >> "$GITHUB_STEP_SUMMARY"

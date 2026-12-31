@@ -8,9 +8,12 @@
   <title>Briefbase — Policy inbox</title>
   <link rel="icon" href="src/brand.svg">
   <link rel="stylesheet" href="src/styles.css">
+  <meta name="description" content="Test how source permissions, policy disputes and expired evidence affect a fictional employee support inbox.">
   <script defer src="src/policy.js"></script>
+  <script defer src="src/sync.js"></script>
   <script defer src="src/records.js"></script>
   <script defer src="src/triage.js"></script>
+  <script defer src="src/sync-view.js"></script>
   <script defer src="src/policy-view.js"></script>
   <script defer src="src/ui.js"></script>
 </head>
@@ -21,15 +24,17 @@
       <a href="#inbox" data-symbol="inbox">Inbox</a>
       <a href="#library" data-symbol="layers">Source library</a>
       <a href="#policy" data-symbol="shield">Policy review</a>
+      <a href="#sync" data-symbol="refresh">Source checks</a>
     </nav>
     <div class="scope">
-      <span class="offline">Local demo</span>
+      <a class="offline" id="launchRoom" href="https://giletto.github.io/cutover/launch/#revoked" target="_blank" rel="noopener">Launch room ↗</a>
       <label><span data-symbol="shield">Audience</span>
         <select id="audience"><option value="employee">Employee</option><option value="people">People Ops</option></select>
       </label>
     </div>
   </div></header>
   <main class="wrap">
+    <a id="sourceNotice" href="#sync" hidden></a>
     <section id="inbox">
       <div class="heading">
         <div><h1>Support inbox</h1><p id="summary"></p></div>
@@ -116,7 +121,30 @@
         </aside>
       </div>
     </section>
-    <footer><span id="snapshotNote"></span><span>Drafts stay on this device</span></footer>
+    <section id="sync" hidden>
+      <div class="heading">
+        <div><h1>Source checks</h1><p>Simulate a permission change or an interrupted sync. The inbox checks every request again.</p></div>
+        <a class="secondary" href="#inbox">Back to inbox →</a>
+      </div>
+      <div class="policy-layout">
+        <div class="panel policy-panel">
+          <h2>Source controls</h2>
+          <p class="note">Restricting a handbook also hides its summaries in messages and meeting notes. Try the Employee audience first.</p>
+          <div id="connectors"></div>
+          <p id="syncError" role="alert"></p>
+          <p class="note">These changes affect the open demo only. A recheck cannot erase a draft someone already copied.</p>
+        </div>
+        <aside class="panel policy-panel" aria-label="Inbox impact">
+          <h2>Inbox impact</h2>
+          <p id="syncStatus" role="status"></p>
+          <div id="diffRows"></div>
+          <button class="secondary" id="syncExport" hidden>Export impact report</button>
+          <h3>Source events</h3>
+          <ol id="syncHistory"></ol>
+        </aside>
+      </div>
+    </section>
+    <footer><span id="snapshotNote"></span><a id="roomFooter" href="https://giletto.github.io/cutover/launch/#revoked" target="_blank" rel="noopener">Try the combined launch ↗</a></footer>
   </main>
   <dialog id="modal" aria-labelledby="modal-title">
     <form id="new-request">

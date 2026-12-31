@@ -3,7 +3,7 @@
   const { append, read, people, reasons } = window.BriefbasePolicy;
   const { triage, visibleSources } = window.Briefbase;
   const get = (id) => document.getElementById(id);
-  const context = () => ({ events, asOf: get("snapshot").value });
+  const context = () => ({ events, asOf: get("snapshot").value, sourceEvents: window.SourceDesk.events() });
   const name = (id) => people[id].name;
   let events = [];
   let commuter;
@@ -57,6 +57,11 @@
       ? "Cited draft · " + result.citations[0] + " — " + result.draft
       : "On hold · " + result.explanation;
     const personnel = audience === "people";
+    if (result.reason === "offline") {
+      get("restricted").hidden = true;
+      get("historyNote").textContent = "Restore Drive sync in Source checks to review the policy.";
+      return;
+    }
     get("restricted").hidden = personnel;
     get("policyControls").hidden = !personnel;
     if (!personnel) {
@@ -98,6 +103,7 @@
   function submit(command) {
     try {
       if (get("audience").value !== "people") throw Error("Switch to the People Ops view.");
+      if (window.BriefbaseSync.state(context().sourceEvents).Drive) throw Error("Restore Drive sync first.");
       events = append(events, { ...command, expected: events.length });
       refresh();
       get("status").textContent = "Policy step recorded. Inbox decisions recalculated.";
@@ -157,7 +163,7 @@
         reason: get("reason").value,
       });
     get("exportPolicy").onclick = () => {
-      if (get("audience").value !== "people") return;
+      if (get("audience").value !== "people" || window.BriefbaseSync.state(context().sourceEvents).Drive) return;
       const { date, history } = read(events, context().asOf);
       const a = document.createElement("a");
       a.download = "commuter-review-" + history.length + ".json";

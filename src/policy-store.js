@@ -54,21 +54,37 @@ function record(path, command) {
 
 // Options belong to the launching process. A tool call cannot choose an
 // audience, policy date, file, or event. Read-only clients never create a DB.
-function settings(args) {
+function settings(args, { batch = false } = {}) {
   const { values } = parseArgs({
     args,
     options: {
       people: { type: "boolean" },
       "as-of": { type: "string" },
       "policy-db": { type: "string" },
+      "sync-db": { type: "string" },
+      ...(batch ? { impact: { type:"boolean" } } : {}),
     },
   });
   const audience = values.people ? "people" : "employee";
   const asOf = values["as-of"] ?? dates[0];
   if (!dates.includes(asOf)) throw Error("Unsupported policy snapshot.");
   const path = values["policy-db"];
-  const snapshot = () => ({ asOf, events: path === undefined ? [] : load(path) });
-  return { audience, snapshot };
+  const syncPath = values["sync-db"];
+  let previous;
+  // A running client will not accept a replacement ledger that silently
+  // rewinds, drops or changes decisions it has already observed.
+  const snapshot = () => {
+    const events = path === undefined ? [] : load(path);
+    const sourceEvents = syncPath === undefined ? [] : require("./sync-store").load(syncPath);
+    for (const [key, list] of Object.entries({events, sourceEvents})) {
+      if (previous && previous[key].some((row,i) => row !== JSON.stringify(list[i])))
+        throw Error("Ledger rollback detected.");
+    }
+    previous = {events:events.map(e=>JSON.stringify(e)), sourceEvents:sourceEvents.map(e=>JSON.stringify(e))};
+    return {asOf, events, sourceEvents};
+  };
+  if (values.impact && !syncPath) throw Error("Impact needs a source ledger.");
+  return { audience, snapshot, impact: Boolean(values.impact) };
 }
 
 module.exports = { load, record, settings };

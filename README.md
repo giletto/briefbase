@@ -1,6 +1,6 @@
 # Briefbase
 
-**[Open the support inbox](https://giletto.github.io/briefbase/)** · [See the triage workflow](.github/workflows/ci.yml) · [Run the MCP server](docs/operations.md#connect-an-mcp-client) · [Inspect the evaluation](examples/evaluate.js)
+**[Open the support inbox](https://giletto.github.io/briefbase/)** · [Try a permission change](https://giletto.github.io/briefbase/#sync) · [Run the MCP server](docs/operations.md#connect-an-mcp-client) · [Inspect the evaluation](examples/evaluate.js)
 
 A new hire asks when benefits enrollment closes. The handbook says 21 days. An old Slack thread says 30. Briefbase checks who can see each source, which policy is effective and whether the current evidence agrees. It either prepares a cited draft or routes the request for human review.
 
@@ -24,6 +24,16 @@ Use **New request** to test another question, or **Source library** to inspect t
 
 The [review workflow](src/policy.js) runs in the browser and through a [SQLite operator CLI](docs/operations.md#resolve-a-commuter-policy). A read-only MCP connection rechecks that ledger on every lookup, including after revocation.
 
+## Retire a reply when its evidence changes
+
+1. In [Source checks](https://giletto.github.io/briefbase/#sync), restrict the enrollment handbook while viewing the employee audience. Briefbase checks all six requests again. One draft goes on hold. Open it to see what the employee can still view.
+2. Check **Source library**. Removing the handbook also removes the related Slack, Gmail and Granola summaries from employee results. Switch audiences to see how the decision changes.
+3. Pause Drive sync. Dependent drafts disappear for both audiences. Resume sync and check that the handbook restriction still applies. **Export impact report** includes queue positions and routing outcomes without prompts, employee names or source text.
+
+[See the restriction in the app](docs/source-checks.png) · [Run the same check in SQLite](docs/operations.md#process-source-events) · [Reproduce an MCP session](examples/check-client.mjs)
+
+The [July launch rehearsal](https://giletto.github.io/cutover/launch/#access) connects these rules to a payroll check and an approved meeting recap. A lost citation retires the whole launch packet. [Review the July dispute here](https://giletto.github.io/briefbase/?case=launch#policy) in a separate session.
+
 ## Run the automated queue
 
 Node.js 22.13 or newer. No dependency installation, API keys or build step. The browser works by opening [index.html](index.html) directly.
@@ -44,7 +54,7 @@ The [input batch](examples/requests.jsonl) contains seven deliveries, including 
 | People Ops | 1 | 1 |
 | **Total** | **2** | **4** |
 
-[GitHub Actions](.github/workflows/ci.yml) runs the tests, evaluation and queue on pushes, pull requests and manual dispatch. The job summary includes team totals only. To inspect the individual decisions locally, run `npm run demo`.
+[GitHub Actions](.github/workflows/ci.yml) runs the tests, evaluation and queue on pushes, pull requests and manual dispatch. The job summary includes team totals and the effect of a simulated handbook restriction. The automation verifies that exactly one draft is held across the six requests. To inspect the individual decisions locally, run `npm run demo`.
 
 ## How it works
 
@@ -63,13 +73,14 @@ flowchart LR
 
 - [Four source adapters](src/records.js) normalize fictional Drive, Gmail, Slack and Granola records. Curated metadata supplies the topic, approval, audience, effective dates and claim identifier.
 - The [policy ledger](src/policy-store.js) checks each decision against the last revision, the selected operator and the source IDs. A missing configured ledger prevents a result.
+- The [source ledger](src/sync-store.js) accepts ordered changes, rejects conflicting retries and rechecks the current scope before export. The [event rules](src/sync.js) define the links between a primary record and its summaries.
 - The [decision engine](src/triage.js) orders visible evidence by status, word overlap and recency. A draft quotes the selected policy verbatim. No language model runs in the browser.
 - A [read-only Model Context Protocol server](src/server.js) lets a compatible AI client call the same engine over stdio. The launching process selects the audience. The tool cannot change it or send a message.
 - The [operations guide](docs/operations.md) covers input contracts, failure recovery, validation, and the limitations of the public demo.
 
 ## What was tested
 
-The [automated tests](test/) cover conflicting retries, withheld records, expired and future policies, reporting, malformed input, out-of-scope questions, the approval lifecycle and a live subprocess session with the MCP server through withdrawal and loss of the ledger. A separate [20-question regression set](examples/evaluate.js) produced the following local results.
+The [automated tests](test/) cover conflicting retries, withheld records, expired and future policies, reporting, malformed input, out-of-scope questions, the approval lifecycle and a live subprocess session with the MCP server through withdrawal and loss of the ledger. [Source tests](test/sync.test.js) cover missing events, a restored older database, permission changes during batch processing and an outage that starts after approval. A separate [20-question regression set](examples/evaluate.js) produced the following local results.
 
 | Check | Result |
 | --- | ---: |

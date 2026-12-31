@@ -1,9 +1,10 @@
 "use strict";
 const { lines, send } = require("./lines");
 const { settings } = require("./policy-store");
-const { triage } = require("./triage");
+const { triage, impact } = require("./triage");
+const { isDeepStrictEqual } = require("node:util");
 
-async function run(input, output, audience, context) {
+async function run(input, output, config) {
   const seen = new Map();
   let row = 0;
   for await (const line of lines(input)) {
@@ -14,32 +15,52 @@ async function run(input, output, audience, context) {
     } catch {
       throw new Error("Invalid JSON on record " + row + ".");
     }
-    if (!item || typeof item.id !== "string" || !/^[\w.-]{1,64}$/.test(item.id)
-      || Object.keys(item).some(key => key !== "id" && key !== "question")) {
+    if (
+      !item ||
+      typeof item.id !== "string" ||
+      !/^[\w.-]{1,64}$/.test(item.id) ||
+      typeof item.question !== "string" ||
+      !item.question.trim() ||
+      item.question.length > 500 ||
+      Object.keys(item).some((key) => key !== "id" && key !== "question")
+    ) {
       throw new Error("Expected id and question on record " + row + ".");
     }
     if (seen.has(item.id) && seen.get(item.id).question !== item.question) {
       throw new Error("Conflicting request ID on record " + row + ".");
     }
-    if (!seen.has(item.id)) {
-      const result = triage(item.question, audience, context);
-      seen.set(item.id, { question: item.question, result });
-    }
+    if (!seen.has(item.id)) seen.set(item.id, item);
   }
-  for (const [id, { result }] of seen) await send(output, { id, ...result });
+  // An input stream can stay open for minutes. Resolve the ledgers only
+  // after the last request, then recheck before releasing the first row.
+  const read = () => {
+    try {
+      return config.snapshot();
+    } catch {
+      throw Error("Check the audience, date and configured ledgers.");
+    }
+  };
+  const context = read();
+  const inbox = [...seen.values()];
+  const results = config.impact
+    ? [impact(inbox, config.audience, context)]
+    : inbox.map(({ id, question }) => ({ id, ...triage(question, config.audience, context) }));
+  if (!isDeepStrictEqual(context, read())) throw Error("Source or policy changed. Rerun the batch.");
+  for (const row of results) await send(output, row);
 }
 
 async function main() {
-  let config, context;
+  let config;
   try {
-    config = settings(process.argv.slice(2));
-    context = config.snapshot();
+    config = settings(process.argv.slice(2), { batch: true });
   } catch {
-    throw Error("Check the audience, snapshot and read-only policy database.");
+    throw Error("Check the audience, date and database options. Use --impact with --sync-db.");
   }
-  await run(process.stdin, process.stdout, config.audience, context);
+  await run(process.stdin, process.stdout, config);
 }
-main().catch(error => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
+if (require.main === module)
+  main().catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+module.exports = { run };

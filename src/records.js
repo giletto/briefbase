@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   const policy = typeof module !== "undefined" ? require("./policy") : window.BriefbasePolicy;
+  const sync = typeof module !== "undefined" ? require("./sync") : window.BriefbaseSync;
   const asOf = policy.dates[0];
   const records = [
     {
@@ -91,7 +92,7 @@
         const [title, text] = adapters[r.provider](data);
         return { ...r, title, text };
       });
-    return policy.apply(visible, context);
+    return sync.scope(context?.sourceEvents, audience).filter(policy.apply(visible, context));
   }
 
   const api = { asOf, visibleSources };
