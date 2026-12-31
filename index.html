@@ -13,6 +13,7 @@
   <script defer src="src/sync.js"></script>
   <script defer src="src/records.js"></script>
   <script defer src="src/triage.js"></script>
+  <script defer src="src/impact.js"></script>
   <script defer src="src/sync-view.js"></script>
   <script defer src="src/policy-view.js"></script>
   <script defer src="src/ui.js"></script>
@@ -38,7 +39,10 @@
     <section id="inbox">
       <div class="heading">
         <div><h1>Support inbox</h1><p id="summary"></p></div>
-        <button id="create" class="primary" data-symbol="plus">New request</button>
+        <div class="inboxActions">
+          <button class="secondary previewButton">Preview access</button>
+          <button id="create" class="primary" data-symbol="plus">New request</button>
+        </div>
       </div>
       <div class="workspace">
         <div class="queue panel">
@@ -131,6 +135,7 @@
           <h2>Source controls</h2>
           <p class="note">Restricting a handbook also hides its summaries in messages and meeting notes. Try the Employee audience first.</p>
           <div id="connectors"></div>
+          <button class="secondary previewButton">Preview next change</button>
           <p id="syncError" role="alert"></p>
           <p class="note">These changes affect the open demo only. A recheck cannot erase a draft someone already copied.</p>
         </div>
@@ -144,8 +149,30 @@
         </aside>
       </div>
     </section>
-    <footer><span id="snapshotNote"></span><a id="roomFooter" href="https://giletto.github.io/cutover/launch/#revoked" target="_blank" rel="noopener">Try the combined launch ↗</a></footer>
+    <footer><span id="snapshotNote"></span>
+      <a id="storyLink" href="https://giletto.github.io/cutover/replay/#lost/policy" target="_blank" rel="noopener">Watch the workflow ↗</a>
+      <a id="roomFooter" href="https://giletto.github.io/cutover/launch/#revoked" target="_blank" rel="noopener">Try the combined launch ↗</a>
+    </footer>
   </main>
+  <dialog id="accessPreview" aria-labelledby="accessTitle">
+    <div class="previewTop"><h2 id="accessTitle">Which replies change?</h2>
+      <button id="closePreview" aria-label="Close preview">×</button>
+    </div>
+    <p id="previewAudience"></p>
+    <label for="previewTarget">Proposed change</label>
+    <select id="previewTarget"></select>
+    <div id="projected" role="status" aria-atomic="true">
+      <div><span>Drafts ready</span><b id="draftDelta"></b></div>
+      <p id="impactSummary"></p>
+    </div>
+    <h3>Visible records by source</h3>
+    <div id="providerDelta"></div>
+    <h3>Routing by queue position</h3>
+    <div id="projectedRows"></div>
+    <p class="note">Changes apply to this fictional session only. The inbox rechecks every request when you apply a change.</p>
+    <div id="previewError" role="alert"></div>
+    <div class="actions"><button id="cancelPreview">Cancel</button><button class="primary" id="applyPreview">Apply to demo</button></div>
+  </dialog>
   <dialog id="modal" aria-labelledby="modal-title">
     <form id="new-request">
       <h2 id="modal-title">New request</h2>

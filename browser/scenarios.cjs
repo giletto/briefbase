@@ -8,6 +8,26 @@ module.exports = async (page, { audit, download }) => {
     await page.click('nav a[href="#' + hash + '"]');
     await page.locator("#" + hash).waitFor({ state: "visible" });
   };
+  await page.click("#inbox .previewButton");
+  assert.equal(await value("#draftDelta"),"2 → 1");
+  assert.equal(await page.locator("#providerDelta .affected").count(),4);
+  assert.equal(await page.locator("#projectedRows .held").count(),1);
+  assert.doesNotMatch(await value("#accessPreview"),/Mia|HR-106|21 calendar|D01/);
+  await audit(page,"proposed access change");
+  await page.selectOption("#previewTarget","Drive");
+  assert.equal(await value("#draftDelta"),"2 → 0");
+  // Re-open before the first dialog's queued close event is dispatched.
+  await page.evaluate(() => new Promise((resolve) => {
+    const preview = document.querySelector("#accessPreview");
+    preview.addEventListener("close", () => requestAnimationFrame(() => resolve()), { once: true });
+    document.querySelector("#cancelPreview").click();
+    document.querySelector("#inbox .previewButton").click();
+  }));
+  assert.equal(await value("#draftDelta"), "2 → 1");
+  await page.selectOption("#previewTarget", "Drive");
+  assert.equal(await value("#draftDelta"), "2 → 0");
+  await page.click("#cancelPreview");
+  assert.match(await value("#summary"),/2 drafts ready/);
   await go("sync");
   await page.click("#toggle-D01");
   assert.match(await value("#syncStatus"), /6 checked · 1 held/);
@@ -142,4 +162,19 @@ module.exports = async (page, { audit, download }) => {
   assert.equal(await page.isVisible("#exportPolicy"),false);
   assert.doesNotMatch(await value("#policy"),/P01|Dana Park proposed/);
   await audit(page,"shared July case");
+  await page.goto(new URL("?explore=impact",page.url()).href);
+  await page.waitForSelector("#accessPreview[open]");
+  await page.click("#applyPreview");
+  await page.waitForSelector("#sync .syncVisit");
+  assert.match(await value("#syncStatus"),/1 held/);
+  await page.click("#sync .previewButton");
+  assert.equal(await value("#draftDelta"),"1 → 2");
+  await page.click("#applyPreview");
+  assert.match(await value("#syncStatus"),/1 restored/);
+  await page.selectOption("#audience","people");
+  await page.click("#sync .previewButton");
+  assert.equal(await value("#draftDelta"),"3 → 3");
+  assert.equal(await page.locator("#providerDelta .affected").count(),0);
+  await page.keyboard.press("Escape");
+  await audit(page,"access preview dismissed");
 };

@@ -1,12 +1,14 @@
 # Briefbase
 
-**[Open the support inbox](https://giletto.github.io/briefbase/)** · [Try a permission change](https://giletto.github.io/briefbase/#sync) · [Run the MCP server](docs/operations.md#connect-an-mcp-client) · [Inspect the evaluation](examples/evaluate.js)
+**[Open the support inbox](https://giletto.github.io/briefbase/)** · [Preview a permission change](https://giletto.github.io/briefbase/?explore=impact) · [Run the MCP server](docs/operations.md#connect-an-mcp-client) · [Inspect the evaluation](examples/evaluate.js)
 
 A new hire asks when benefits enrollment closes. The handbook says 21 days. An old Slack thread says 30. Briefbase checks who can see each source, which policy is effective and whether the current evidence agrees. It either prepares a cited draft or routes the request for human review.
 
-![Briefbase workspace](docs/preview.png)
+[![A handbook restriction would hold one of two drafts and hide one record from each of four sources](docs/access-preview.png)](https://giletto.github.io/briefbase/?explore=impact)
 
-[Inspect the replacement policy and its two decisions](docs/review.png) · [Mobile view](docs/mobile.png)
+**[Preview access](https://giletto.github.io/briefbase/?explore=impact)** in the fictional six-request queue. Restricting the enrollment handbook would hold one of the two employee drafts. Pausing Drive would hold both. Compare the four source counts, then choose **Apply to demo** to recheck the inbox or **Cancel** to keep the original state. [Tests](test/impact.test.js) cover both audiences, three dates and every combination of source controls.
+
+[Support inbox](docs/preview.png) · [Replacement policy and approvals](docs/review.png) · [Mobile view](docs/mobile.png) · [Watch the access change at 0:55](https://giletto.github.io/cutover/replay/watch.html?chapter=briefbase)
 
 ## Try three decisions
 

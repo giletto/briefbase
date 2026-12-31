@@ -32,7 +32,8 @@
     for (const [target, info] of Object.entries(sync.controls)) {
       const paused = flags[target];
       const drive = target === "Drive";
-      const change = drive ? (paused ? "resume" : "pause") : paused ? "restore" : "restrict";
+      const command = window.AccessPreview.nextEvent(events, target);
+      const change = command.change;
       const status = drive
         ? paused
           ? "Out of sync"
@@ -49,7 +50,7 @@
       button.disabled = events.length >= sync.limit;
       button.onclick = () => {
         try {
-          events = sync.append(events, { seq: events.length + 1, target, change });
+          events = sync.append(events, command);
           refresh();
           get(button.id).focus({ preventScroll: true });
         } catch (error) {
@@ -106,5 +107,76 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
   }
-  window.SourceDesk = { events: () => events, refreshNotice, render };
+  function openPreview(inbox, context, refresh) {
+    const dialog = get("accessPreview");
+    const select = get("previewTarget");
+    const audience = get("audience").value;
+    const original = context();
+    const size = inbox.length;
+    const action = get("applyPreview");
+    let proposal;
+    get("previewAudience").textContent = get("audience").selectedOptions[0].text +
+      " · " + size + " requests · " + original.asOf;
+    select.replaceChildren();
+    for (const [id, control] of Object.entries(sync.controls)) {
+      const event = window.AccessPreview.nextEvent(events, id);
+      select.add(new Option(names[event.change] + " · " + control.title, id));
+    }
+    function update() {
+      action.disabled = true;
+      get("previewError").textContent = "";
+      get("projectedRows").replaceChildren();
+      get("providerDelta").replaceChildren();
+      get("draftDelta").textContent = "";
+      get("impactSummary").textContent = "";
+      if (events.length >= sync.limit) {
+        get("previewError").textContent = "Session limit reached. Reload to start again.";
+        return;
+      }
+      proposal = window.AccessPreview.preview(inbox, audience, original, select.value);
+      const {counts, providers, rows, prior, ready} = proposal;
+      get("draftDelta").textContent = prior + " → " + ready;
+      get("impactSummary").textContent = counts.held + " held · " + counts.restored +
+        " restored · " + counts.changed + " rerouted · " + counts.unchanged + " unchanged";
+      for (const {name, before, after} of providers) {
+        const item = make("div", "", before === after ? "" : "affected");
+        item.append(make("span", name), make("b", before + " → " + after));
+        get("providerDelta").append(item);
+      }
+      for (const row of rows) {
+        const item = make("div", "", row.status);
+        item.append(make("span", "Request " + row.position), make("b", results[row.status] ||
+          (row.route === "draft" ? "Keep draft" : "Keep in review")));
+        get("projectedRows").append(item);
+      }
+      action.disabled = false;
+    }
+    select.onchange = update;
+    action.onclick = () => {
+      const now = context();
+      if (get("audience").value !== audience || now.sourceEvents !== original.sourceEvents ||
+          now.events !== original.events || now.asOf !== original.asOf || size !== inbox.length ||
+          select.value !== proposal.command.target) {
+        action.disabled = true;
+        get("previewError").textContent = "The queue changed. Close and preview again.";
+        return;
+      }
+      events = sync.append(events, proposal.command);
+      dialog.close();
+      if (location.hash === "#sync") refresh();
+      else location.hash = "sync";
+    };
+    get("closePreview").onclick = get("cancelPreview").onclick = () => dialog.close();
+    dialog.onclose = () => {
+      // The browser queues close events. A newer preview may already be open.
+      if (dialog.open) return;
+      select.onchange = action.onclick = null;
+      for (const id of ["projectedRows", "providerDelta", "draftDelta", "impactSummary", "previewAudience"])
+        get(id).replaceChildren();
+    };
+    update();
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+  window.SourceDesk = { events: () => events, refreshNotice, render, openPreview };
 })();

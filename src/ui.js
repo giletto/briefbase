@@ -206,6 +206,7 @@ function showRequests() {
   if (row.top < box.top || row.bottom > box.bottom) listing.scrollTop += row.top - box.top - 5;
 }
 function renderPage() {
+  if (byId("accessPreview").open) byId("accessPreview").close();
   const library = location.hash === "#library";
   const policy = location.hash === "#policy";
   const sync = location.hash === "#sync";
@@ -292,7 +293,12 @@ if (params.get("case") === "launch") {
   selected = "HR-105";
   byId("snapshot").value = "2026-07-01";
 }
-if (location.protocol === "file:" && params.has("offline"))
+if (location.protocol === "file:" && params.has("offline")) {
+  byId("storyLink").href = "../cutover/replay/index.html?offline#lost/policy";
   byId("roomFooter").href = byId("launchRoom").href = "../cutover/launch/index.html?offline#revoked";
+}
+const previewAccess = () => window.SourceDesk.openPreview(inbox, desk.context, renderPage);
+for (const button of document.querySelectorAll(".previewButton")) button.onclick = previewAccess;
 desk.init(inbox.find(item => item.id === "HR-105").question, renderPage);
 renderPage();
+if (params.get("explore") === "impact") previewAccess();
